@@ -109,5 +109,15 @@ function defence(G, S) {
   const iL = near(P.low, pctl(P.low, 0.03)), iH = near(P.low, pctl(P.low, 0.97)), iN = near(P.feet, pctl(P.feet, 0.03)), iW = near(P.feet, pctl(P.feet, 0.97));
   return { list, info: { dist, top, turns: turn.length, dur, move }, stages: [['low', '蹲最低', iL], ['high', '站最高', iH], ...(front ? [['narrow', '腳最近', iN], ['wide', '腳最開', iW]] : [])] };
 }
-root.HoopRules = { LIM, grade, quality, shoot, dribble, defence, headPitch };
+/* 分數：每一項在合理範圍得滿分；超出就按比例扣，到「要改」的界線時那一項扣完。
+   各項依重要程度加權，推估的項目只算一半。沒量到的項目不算，也不扣分。 */
+const keepOf = q => q.lv === 'ok' ? 1 : Math.max(0, 1 - q.sev);
+function score(list, weight) {
+  const m = list.filter(q => q.kind === 'm').length, e = list.length - m; if (list.length < 4 || m < 3) return null; // 量到的太少就不給分
+  const w = q => weight(q.id) * (q.kind === 'e' ? 0.5 : 1), all = list.reduce((a, q) => a + w(q), 0), cuts = list.map(q => ({ q, x: w(q) * (1 - keepOf(q)) / all * 100 })).filter(c => c.x > 0), lost = Math.round(cuts.reduce((a, c) => a + c.x, 0));
+  cuts.forEach(c => { c.cut = Math.floor(c.x); }); let left = lost - cuts.reduce((a, c) => a + c.cut, 0); // 整數扣分加起來要剛好等於總扣分
+  for (const c of [...cuts].sort((a, b) => (b.x - b.cut) - (a.x - a.cut))) if (left-- > 0) c.cut++;
+  return { n: 100 - lost, m, e, rough: list.filter(q => q.kind === 'e').reduce((a, q) => a + weight(q.id), 0) > 0.45 * list.reduce((a, q) => a + weight(q.id), 0), cuts: cuts.sort((a, b) => b.x - a.x).map(c => ({ id: c.q.id, side: c.q.side, lv: c.q.lv, cut: c.cut })) };
+}
+root.HoopRules = { LIM, grade, score, quality, shoot, dribble, defence, headPitch };
 })(typeof window !== 'undefined' ? window : globalThis);

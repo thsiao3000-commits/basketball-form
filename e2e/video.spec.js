@@ -10,4 +10,7 @@ test('選一支投籃影片，下載模型後會看到分析結果', async ({ pa
   const r = await page.evaluate(() => { const r = window.HoopApp.result; return r ? { mode: r.mode, shots: r.shots.length } : document.querySelector('[role=alert]')?.textContent; });
   expect(r).toMatchObject({ mode: 'shoot' }); expect(r.shots).toBeGreaterThan(0); expect(bad).toEqual([]);
   expect(await page.locator('#app').innerText()).not.toMatch(/undefined|NaN|\[object/);
+  // 分數有顯示，也存進練習紀錄
+  const pts = await page.locator('#pts').textContent(); expect(Number(pts)).toBeGreaterThanOrEqual(0); expect(Number(pts)).toBeLessThanOrEqual(100);
+  await page.locator('nav a[href="#log"]').click(); await expect(page.locator('#app li')).toContainText(pts + ' 分');
 });

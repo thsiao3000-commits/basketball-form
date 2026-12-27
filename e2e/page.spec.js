@@ -31,3 +31,12 @@ test.describe('裝置是英文', () => {
 test('示範動畫可以播放', async ({ page }) => {
   await page.goto('./'); const t = page.locator('#tm'), a = await t.textContent(); await page.locator('#play').click(); await expect(t).not.toHaveText(a);
 });
+test('分數：都在範圍內是 100，越差越低，扣分加起來剛好', async ({ page }) => {
+  await page.goto('./'); await expect(page.locator('#pts')).toHaveText(/^\d{1,3}$/);
+  const r = await page.evaluate(() => {
+    const Q = window.HoopRules, w = id => window.HoopText.F[id].w, mk = knee => [['knee', 'm', knee], ['setEl', 'm', 80], ['relEl', 'm', 170], ['leanRel', 'm', 0], ['seq', 'e', 0]].map(([id, kind, v]) => ({ id, kind, v, ...Q.grade(id, v, kind) })), go = k => Q.score(mk(k), w);
+    return { best: go(110), run: [132, 138, 144, 150, 170].map(k => go(k).n), sums: [135, 141, 150, 60].map(k => { const s = go(k); return s.n + s.cuts.reduce((a, c) => a + c.cut, 0); }), few: Q.score(mk(110).slice(0, 3), w) };
+  });
+  expect(r.best.n).toBe(100); expect(r.sums).toEqual([100, 100, 100, 100]); expect(r.few).toBeNull();
+  expect(r.run).toEqual([...r.run].sort((a, b) => b - a)); expect(r.run[0]).toBeGreaterThan(r.run[3]);
+});
