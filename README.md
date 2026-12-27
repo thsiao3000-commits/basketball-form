@@ -28,7 +28,9 @@ npm test
 
 ## 版本
 
-版本號顯示在每一頁最上面。每次上線都要一起改三個地方：`package.json` 的 `version`、`site/app.js` 的 `VERSION`、`site/index.html` 每個 `?v=`。漏改測試會失敗。`?v=` 也讓瀏覽器不會拿舊的程式配新的頁面。
+版本號顯示在每一頁最上面。每次上線都要一起改四個地方：`package.json` 的 `version`、`site/version.json`、`site/app.js` 的 `VERSION`、`site/index.html` 每個 `?v=`。漏改測試會失敗。
+
+打開或切回頁面時，頁面會跳過快取讀 `version.json`，發現新版就自動重新載入。正在分析、看結果或選影片時不會打斷，只在最上面出現「更新」按鈕。沒網路就照常用現在的版本。偵測模型另外存在瀏覽器裡，不會重新下載；換模型時要改 `pose.js` 的 `VER`。
 
 ## 檔案
 

@@ -5,8 +5,8 @@ const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || d
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const COL = { L: '#35D0FF', R: '#FFD23F', mid: '#FFFFFF', bad: '#FF7A3D', ref: '#FFFFFF', ball: '#FF9A5C' };
 const BONES = [[11, 12, 'mid'], [23, 24, 'mid'], [11, 23, 'L'], [12, 24, 'R'], [11, 13, 'L'], [13, 15, 'L'], [12, 14, 'R'], [14, 16, 'R'], [23, 25, 'L'], [25, 27, 'L'], [24, 26, 'R'], [26, 28, 'R'], [27, 29, 'L'], [29, 31, 'L'], [28, 30, 'R'], [30, 32, 'R'], [15, 19, 'L'], [15, 17, 'L'], [16, 20, 'R'], [16, 18, 'R']];
-/* 版本：每次上線都要改，和 package.json、index.html 的 ?v= 一致（測試會檢查） */
-const VERSION = '1.2.0';
+/* 版本：每次上線都要改，和 package.json、version.json、index.html 的 ?v= 一致（測試會檢查） */
+const VERSION = '1.3.0';
 const SPEED = [0.125, 0.25, 0.5, 1];
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 存不了就算了 */ } } };
 const S = Object.assign({ mode: 'auto', hand: 'R', joint: 'el', speed: 0.5, more: false }, store.get('hoop-set', {}));
@@ -15,10 +15,12 @@ let en = false, T = ZH; const _ = (zh, e) => en ? e : zh;
 const JOINT = k => ({ el: _('手肘', 'elbow'), kn: _('膝蓋', 'knee'), hp: _('髖', 'hip'), sh: _('肩膀', 'shoulder') })[k], cap = x => x[0].toUpperCase() + x.slice(1), side1 = s => s === 'L' ? _('左', 'Left') : _('右', 'Right');
 const STAGE = { ready: 'Ready', dip: 'Dip', set: 'Set point', rel: 'Release', apex: 'Top', land: 'Landing', hold: 'Follow-through', low: 'Lowest', high: 'Highest', narrow: 'Feet closest', wide: 'Feet widest' }, stage = q => en ? STAGE[q[0]] || 'Dribble ' + q[1].replace(/\D/g, '') : q[1];
 function setLang(l) {
-  en = l === 'en'; T = en ? EN : ZH; document.documentElement.lang = en ? 'en' : 'zh-Hant'; document.title = _('籃球動作分析', 'Basketball form analysis'); $('nav').setAttribute('aria-label', _('主要頁面', 'Main pages'));
+  en = l === 'en'; T = en ? EN : ZH; document.documentElement.lang = en ? 'en' : 'zh-Hant'; document.title = _('籃球動作分析', 'Basketball form analysis'); upLine(); $('nav').setAttribute('aria-label', _('主要頁面', 'Main pages'));
   const n = [_('分析', 'Analyze'), _('怎麼拍', 'Filming'), _('能看什麼', 'Checks'), _('紀錄', 'History')]; $$('nav a').forEach((a, i) => { a.textContent = n[i]; });
 }
 const autoLang = () => S.lang || ((navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'zh']).some(l => /^zh/i.test(l)) ? 'zh' : 'en');
+let newer = null, hold = false, asking = false; // 新版本、選過影片了、正在問版本
+function upLine() { const u = $('#up'); if (!u) return; u.hidden = !newer; if (newer) { u.innerHTML = `<span>${_(`有新版 v${newer}。更新後要重新選影片，練習紀錄會留著。`, `Version ${newer} is ready. After updating you choose your video again. Your history is kept.`)}</span><button type="button">${_('更新', 'Update')}</button>`; $('button', u).onclick = () => renew(false); } }
 let job = null, res = null, demo = null, cur = null, raf = 0, busy = false, blocked = false, disk = null;
 
 /* ───── 數字怎麼說 ───── */
@@ -298,6 +300,26 @@ addEventListener('hashchange', () => { const h = location.hash.slice(1); if (PAG
 const boot = d => { if (d && d.set) Object.assign(S, d.set); setLang(autoLang()); render(); };
 window.HoopApp = { start, get result() { return res; }, get demo() { return demo; }, S };
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot();
+
+/* ───── 永遠用最新版 ─────
+   打開頁面和切回頁面時，跳過快取問一次最新版本。不同就重新載入；正在分析、已經有結果或正在選影片時不打斷，只在上方提醒。
+   問不到（例如沒網路）就照常用。偵測模型和練習紀錄存在別的地方，不受影響。 */
+app.addEventListener('click', e => { if (e.target.id === 'file') hold = true; }); // 選影片的視窗打開後，切回頁面時不能重新載入
+async function renew(auto) { // 先把快取裡的頁面換成新的，再重新載入
+  const k = 'hoop-up'; let n = 0; try { const [v, c] = (sessionStorage.getItem(k) || '').split('|'); if (v === newer) n = +c || 0; sessionStorage.setItem(k, newer + '|' + (n + 1)); } catch (e) { /* 略 */ }
+  try { await fetch(location.pathname, { cache: 'reload' }); } catch (e) { /* 照樣重新載入 */ }
+  if (auto && (busy || res || hold)) return; // 等的時候已經開始用了
+  if (n % 2) { const u = new URL(location.href); u.searchParams.set('v', newer); location.replace(u); } else location.reload();
+}
+const tries = v => { try { const [a, c] = (sessionStorage.getItem('hoop-up') || '').split('|'); return a === v ? +c || 0 : 0; } catch (e) { return 9; } }; // 記不住次數時就不自動重新載入，免得一直重來
+async function fresh() {
+  if (asking) return; asking = true;
+  try {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 6000), q = await fetch('version.json?t=' + Date.now(), { cache: 'no-store', signal: c.signal }), v = q.ok ? (await q.json()).version : null; clearTimeout(t);
+    newer = /^\d+\.\d+\.\d+$/.test(v) && v !== VERSION ? v : null; upLine(); if (newer && !busy && !res && !hold && tries(newer) < 2) await renew(true);
+  } catch (e) { /* 沒網路或讀不到，照常用 */ } finally { asking = false; }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) fresh(); }); addEventListener('pageshow', e => { if (e.persisted) fresh(); }); fresh();
 /* 先看看拿不拿得到偵測模型，拿不到就提早說，不讓人白選影片 */
 (async () => { if (await diskCheck() === 'saved') return; try { const c = new AbortController(), q = await fetch('lib/pose_detector.tflite', { signal: c.signal }); blocked = !q.ok || /text\/html/.test(q.headers.get('content-type') || ''); c.abort(); } catch (e) { blocked = location.protocol === 'file:'; /* 網路問題留到選影片時再說 */ } if (blocked && !busy && !res && page === 'check') home(); else diskLine(); })();
 }

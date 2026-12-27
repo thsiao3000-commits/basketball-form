@@ -45,4 +45,29 @@ test('主畫面上方有版本號，和 package.json 一致', async ({ page }) =
   const v = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
   await page.goto('./'); await expect(page.locator('#ver')).toHaveText('v' + v); await expect(page.locator('#ver')).toBeInViewport();
   const src = await page.evaluate(() => [...document.querySelectorAll('script[src]')].map(s => new URL(s.src).search)); expect(new Set(src)).toEqual(new Set(['?v=' + v]));
+  expect(JSON.parse(fs.readFileSync('site/version.json', 'utf8')).version).toBe(v);
+});
+
+/* 自動讀最新版 */
+const real = JSON.parse(fs.readFileSync('package.json', 'utf8')).version, says = (page, v) => page.route('**/version.json*', r => r.fulfill({ json: { version: v } }));
+const loads = page => { const n = { n: 0 }; page.on('domcontentloaded', () => { n.n++; }); return n; };
+const back = page => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+test('快取裡是舊版時，會自動換成新版，紀錄還在', async ({ page }) => {
+  let first = true; const old = fs.readFileSync('site/app.js', 'utf8').replace(`VERSION = '${real}'`, "VERSION = '0.0.1'");
+  await page.route('**/app.js*', r => { if (first) { first = false; return r.fulfill({ body: old, contentType: 'text/javascript' }); } return r.continue(); });
+  await page.addInitScript(() => { if (!localStorage.getItem('hoop-log')) localStorage.setItem('hoop-log', JSON.stringify([{ t: 1, m: 'shoot', v: 'side', p: 88, k: [], h: [] }])); });
+  const n = loads(page); await page.goto('./#log'); await expect(page.locator('#ver')).toHaveText('v' + real); await expect(page.locator('#up')).toBeHidden();
+  await expect(page.locator('#app li')).toContainText('88 分'); expect(n.n).toBe(2);
+});
+test('一直拿不到新版時，不會無限重新載入', async ({ page }) => {
+  await says(page, '9.9.9'); const n = loads(page); await page.goto('./'); await expect(page.locator('#up')).toContainText('9.9.9'); await page.waitForTimeout(2500);
+  expect(n.n).toBeLessThanOrEqual(3); await expect(page.locator('h1')).toHaveText('籃球動作分析'); await expect(page.locator('#up button')).toBeVisible();
+});
+test('問不到版本時照常打開', async ({ page }) => {
+  await page.route('**/version.json*', r => r.abort()); const n = loads(page); await page.goto('./'); await page.waitForTimeout(800);
+  await expect(page.locator('#ver')).toHaveText('v' + real); await expect(page.locator('#up')).toBeHidden(); expect(n.n).toBe(1);
+});
+test('打開選影片後切回來，只提醒，不會重新載入', async ({ page }) => {
+  const n = loads(page); await page.goto('./'); await page.waitForTimeout(500); const pick = page.waitForEvent('filechooser'); await page.locator('#file').click(); await pick;
+  await says(page, '9.9.9'); await back(page); await expect(page.locator('#up')).toContainText('9.9.9'); await page.waitForTimeout(1000); expect(n.n).toBe(1);
 });
