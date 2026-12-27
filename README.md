@@ -26,6 +26,10 @@ npm test
 
 第一次要先到 **Settings > Pages**，把 **Source** 設成 **GitHub Actions**。
 
+## 版本
+
+版本號顯示在每一頁最上面。每次上線都要一起改三個地方：`package.json` 的 `version`、`site/app.js` 的 `VERSION`、`site/index.html` 每個 `?v=`。漏改測試會失敗。`?v=` 也讓瀏覽器不會拿舊的程式配新的頁面。
+
 ## 檔案
 
 - `engine.js` 找動作和階段，`rules.js` 是合理範圍，`ball.js` 追出手後的球

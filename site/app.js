@@ -5,6 +5,8 @@ const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || d
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const COL = { L: '#35D0FF', R: '#FFD23F', mid: '#FFFFFF', bad: '#FF7A3D', ref: '#FFFFFF', ball: '#FF9A5C' };
 const BONES = [[11, 12, 'mid'], [23, 24, 'mid'], [11, 23, 'L'], [12, 24, 'R'], [11, 13, 'L'], [13, 15, 'L'], [12, 14, 'R'], [14, 16, 'R'], [23, 25, 'L'], [25, 27, 'L'], [24, 26, 'R'], [26, 28, 'R'], [27, 29, 'L'], [29, 31, 'L'], [28, 30, 'R'], [30, 32, 'R'], [15, 19, 'L'], [15, 17, 'L'], [16, 20, 'R'], [16, 18, 'R']];
+/* 版本：每次上線都要改，和 package.json、index.html 的 ?v= 一致（測試會檢查） */
+const VERSION = '1.2.0';
 const SPEED = [0.125, 0.25, 0.5, 1];
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 存不了就算了 */ } } };
 const S = Object.assign({ mode: 'auto', hand: 'R', joint: 'el', speed: 0.5, more: false }, store.get('hoop-set', {}));
@@ -38,7 +40,7 @@ const goto = p => { page = p; try { history.replaceState(null, '', '#' + p); } c
 function render() { halt(); $$('nav a').forEach(a => a.getAttribute('href') === '#' + page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); if (page === 'film') return film(); if (page === 'can') return can(); if (page === 'log') return log(); res ? result() : home(); }
 const show = h => { app.innerHTML = h; };
 const lines = '<svg viewBox="0 0 400 400" fill="none" stroke="#fff" stroke-width="5" aria-hidden="true"><circle cx="200" cy="200" r="62"/><circle cx="200" cy="200" r="170"/><path d="M138 -10v210M262 -10v210M138 200h124M-10 200h40M370 200h40"/></svg>';
-const top = (h, p, x, still) => `<div class="top">${lines}<div class="in">${still ? '' : `<button type="button" class="lang" data-lang="${en ? 'zh' : 'en'}" lang="${en ? 'zh-Hant' : 'en'}">${en ? '中文' : 'English'}</button>`}<h1>${h}</h1>${p ? `<p>${p}</p>` : ''}${x || ''}</div></div>`;
+const top = (h, p, x, still) => `<div class="top">${lines}<div class="in">${still ? '' : `<button type="button" class="lang" data-lang="${en ? 'zh' : 'en'}" lang="${en ? 'zh-Hant' : 'en'}">${en ? '中文' : 'English'}</button><p class="ver n" id="ver" aria-label="${_('版本', 'Version')} ${VERSION}">v${VERSION}</p>`}<h1>${h}</h1>${p ? `<p>${p}</p>` : ''}${x || ''}</div></div>`;
 const fail = (t, tips) => `<div class="note bad" role="alert"><h3>${t}</h3>${tips ? `<p style="margin:0">${tips}</p>` : ''}</div>`;
 
 /* ───── 首頁：直接是一次示範分析 ───── */

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import fs from 'node:fs';
 const CJK = /[\u4e00-\u9fff]/;
 /* 每個測試都確認：沒有程式錯誤，也沒有連到別的網站 */
 test.beforeEach(async ({ page, baseURL }, info) => {
@@ -39,4 +40,9 @@ test('分數：都在範圍內是 100，越差越低，扣分加起來剛好', a
   });
   expect(r.best.n).toBe(100); expect(r.sums).toEqual([100, 100, 100, 100]); expect(r.few).toBeNull();
   expect(r.run).toEqual([...r.run].sort((a, b) => b - a)); expect(r.run[0]).toBeGreaterThan(r.run[3]);
+});
+test('主畫面上方有版本號，和 package.json 一致', async ({ page }) => {
+  const v = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
+  await page.goto('./'); await expect(page.locator('#ver')).toHaveText('v' + v); await expect(page.locator('#ver')).toBeInViewport();
+  const src = await page.evaluate(() => [...document.querySelectorAll('script[src]')].map(s => new URL(s.src).search)); expect(new Set(src)).toEqual(new Set(['?v=' + v]));
 });
